@@ -166,7 +166,7 @@ jobs:
           tag=v1.0.8
           ls -la shots || true
           failed=0
-          for f in shots/*.png; do
+          for f in shots/*.png shots/logcat-tail.txt; do
             echo "uploading $f"
             gh release upload "$tag" --repo "$REPO" "$f" --clobber || failed=1
           done
