@@ -133,6 +133,7 @@ jobs:
       - name: Build a debuggable APK
         run: |
           npm ci
+          npm i --no-save playwright-core
           npm run build
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           npx cap sync android
@@ -163,45 +164,14 @@ jobs:
             adb logcat -c
             adb shell am start -n $PKG/.MainActivity
             sleep 25
-            adb shell screencap -p /sdcard/s1.png && adb pull /sdcard/s1.png shots/01-app-opened.png
+            adb exec-out screencap -p > shots/01-app-opened.png
             echo "--- crash check ---"
             adb logcat -d -s AndroidRuntime:E chromium:E Capacitor:E | tail -40
             echo "--- current window ---"
             adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -5
-            echo "--- tap the overlay button in the app ---"
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-            adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
-            python3 - <<'PY'
-            import re, subprocess
-            try:
-                xml = open('ui.xml', encoding='utf-8', errors='ignore').read()
-            except Exception:
-                xml = ''
-            hit = None
-            for label in ('Overlay', 'Floating'):
-                m = re.search(r'text="%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % label, xml)
-                if m:
-                    x = (int(m.group(1)) + int(m.group(3))) // 2
-                    y = (int(m.group(2)) + int(m.group(4))) // 2
-                    hit = (label, x, y)
-                    break
-            if hit:
-                print('tapping', hit[0], hit[1], hit[2])
-                subprocess.run(['adb', 'shell', 'input', 'tap', str(hit[1]), str(hit[2])], check=False)
-                print('TAPPED')
-            else:
-                print('overlay button not found in the view tree')
-            PY
-            sleep 4
-            adb shell screencap -p /sdcard/s2.png && adb pull /sdcard/s2.png shots/02-before-overlay.png
-            echo "--- try the service directly so the floating bar is on screen even without a tap ---"
-            adb shell am start-foreground-service -n $PKG/.OverlayService --es targetLang Arabic --es endpoint "https://nova-translate-proxy.mohamedfathimohamedhassan.workers.dev" 2>&1 | tail -3
-            sleep 6
-            adb shell screencap -p /sdcard/s3.png && adb pull /sdcard/s3.png shots/03-overlay-attempt.png
-            adb shell input keyevent KEYCODE_HOME
-            sleep 4
-            adb shell screencap -p /sdcard/s4.png && adb pull /sdcard/s4.png shots/04-overlay-over-home.png
-            adb logcat -d | grep -iE "NovaOverlay|novatranslate" | tail -60 > shots/logcat.txt
+            echo "--- drive the app through the webview ---"
+            GEMINI_TEST_KEY="${{ secrets.GEMINI_TEST_KEY }}" node tests/emulator-test.mjs
+            echo "--- files ---"
             ls -la shots
 
       - name: Publish the screenshots to the private repository
