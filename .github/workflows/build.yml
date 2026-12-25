@@ -107,3 +107,109 @@ jobs:
           gh release view $tag --repo $REPO >/dev/null 2>&1 || gh release create $tag --repo $REPO --title "NOVA TRANSLATE AI 1.0.8" --notes "Windows installer and portable exe, built from main with the real-Gemini fixes."
           gh release upload $tag --repo $REPO out/*.apk --clobber
           gh release view $tag --repo $REPO --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
+
+  emulator:
+    if: github.actor == 'MohamedFathi00'
+    name: Android emulator test
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the private repository
+        uses: actions/checkout@v4
+        with:
+          repository: MohamedFathi00/nova-translate-ai
+          token: ${{ secrets.NOVA_PRIVATE_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build a debuggable APK
+        run: |
+          npm ci
+          npm run build
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the app on an emulator and photograph what it does
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set +e
+            PKG=com.novyra.novatranslate
+            mkdir -p shots
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell pm grant $PKG android.permission.RECORD_AUDIO
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+            adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+            adb logcat -c
+            adb shell am start -n $PKG/.MainActivity
+            sleep 25
+            adb shell screencap -p /sdcard/s1.png && adb pull /sdcard/s1.png shots/01-app-opened.png
+            echo "--- crash check ---"
+            adb logcat -d -s AndroidRuntime:E chromium:E Capacitor:E | tail -40
+            echo "--- current window ---"
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -5
+            echo "--- tap the overlay button in the app ---"
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            adb shell cat /sdcard/ui.xml > ui.xml 2>/dev/null
+            python3 - <<'PY'
+            import re, subprocess
+            try:
+                xml = open('ui.xml', encoding='utf-8', errors='ignore').read()
+            except Exception:
+                xml = ''
+            hit = None
+            for label in ('Overlay', 'Floating'):
+                m = re.search(r'text="%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % label, xml)
+                if m:
+                    x = (int(m.group(1)) + int(m.group(3))) // 2
+                    y = (int(m.group(2)) + int(m.group(4))) // 2
+                    hit = (label, x, y)
+                    break
+            if hit:
+                print('tapping', hit[0], hit[1], hit[2])
+                subprocess.run(['adb', 'shell', 'input', 'tap', str(hit[1]), str(hit[2])], check=False)
+                print('TAPPED')
+            else:
+                print('overlay button not found in the view tree')
+            PY
+            sleep 4
+            adb shell screencap -p /sdcard/s2.png && adb pull /sdcard/s2.png shots/02-before-overlay.png
+            echo "--- try the service directly so the floating bar is on screen even without a tap ---"
+            adb shell am start-foreground-service -n $PKG/.OverlayService --es targetLang Arabic --es endpoint "https://nova-translate-proxy.mohamedfathimohamedhassan.workers.dev" 2>&1 | tail -3
+            sleep 6
+            adb shell screencap -p /sdcard/s3.png && adb pull /sdcard/s3.png shots/03-overlay-attempt.png
+            adb shell input keyevent KEYCODE_HOME
+            sleep 4
+            adb shell screencap -p /sdcard/s4.png && adb pull /sdcard/s4.png shots/04-overlay-over-home.png
+            adb logcat -d | grep -iE "NovaOverlay|novatranslate" | tail -60 > shots/logcat.txt
+            ls -la shots
+
+      - name: Publish the screenshots to the private repository
+        env:
+          GH_TOKEN: ${{ secrets.NOVA_PRIVATE_TOKEN }}
+          REPO: MohamedFathi00/nova-translate-ai
+        run: |
+          tag=v1.0.8
+          ls -la shots || true
+          gh release upload $tag --repo $REPO shots/* --clobber || true
+          gh release view $tag --repo $REPO --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
