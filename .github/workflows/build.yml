@@ -151,7 +151,7 @@ jobs:
           GEMINI_TEST_KEY: ${{ secrets.GEMINI_TEST_KEY }}
         with:
           api-level: 34
-          target: default
+          target: google_apis
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -166,7 +166,7 @@ jobs:
           tag=v1.0.8
           ls -la shots || true
           failed=0
-          for f in shots/*.png shots/logcat-tail.txt; do
+          for f in $(ls shots/*.png shots/*.txt 2>/dev/null); do
             echo "uploading $f"
             gh release upload "$tag" --repo "$REPO" "$f" --clobber || failed=1
           done
