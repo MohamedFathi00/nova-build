@@ -154,25 +154,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set +e
-            PKG=com.novyra.novatranslate
-            mkdir -p shots
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant $PKG android.permission.RECORD_AUDIO
-            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-            adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-            adb logcat -c
-            adb shell am start -n $PKG/.MainActivity
-            sleep 25
-            adb exec-out screencap -p > shots/01-app-opened.png
-            echo "--- crash check ---"
-            adb logcat -d -s AndroidRuntime:E chromium:E Capacitor:E | tail -40
-            echo "--- current window ---"
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -5
-            echo "--- drive the app through the webview ---"
-            GEMINI_TEST_KEY="${{ secrets.GEMINI_TEST_KEY }}" node tests/emulator-test.mjs
-            echo "--- files ---"
-            ls -la shots
+            bash tests/emulator.sh
 
       - name: Publish the screenshots to the private repository
         env:
