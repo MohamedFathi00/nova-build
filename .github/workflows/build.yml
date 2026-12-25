@@ -147,6 +147,8 @@ jobs:
 
       - name: Install the app on an emulator and photograph what it does
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GEMINI_TEST_KEY: ${{ secrets.GEMINI_TEST_KEY }}
         with:
           api-level: 34
           target: google_apis
