@@ -165,5 +165,10 @@ jobs:
         run: |
           tag=v1.0.8
           ls -la shots || true
-          gh release upload $tag --repo $REPO shots/* --clobber || true
-          gh release view $tag --repo $REPO --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
+          failed=0
+          for f in shots/*; do
+            echo "uploading $f"
+            gh release upload "$tag" --repo "$REPO" "$f" --clobber || failed=1
+          done
+          gh release view "$tag" --repo "$REPO" --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
+          exit $failed
