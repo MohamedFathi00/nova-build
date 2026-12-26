@@ -49,11 +49,11 @@ jobs:
           GH_TOKEN: ${{ secrets.NOVA_PRIVATE_TOKEN }}
           REPO: MohamedFathi00/nova-translate-ai
         run: |
-          $tag = "v1.0.8"
+          $tag = "v1.1.0"
           Get-ChildItem release/*.exe | ForEach-Object { "{0}  {1} bytes" -f $_.Name, $_.Length }
           gh release view $tag --repo $env:REPO 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:REPO --title "NOVA TRANSLATE AI 1.0.8" --notes "Windows installer and portable exe, built from main with the real-Gemini fixes (v1beta speech, low-latency live model, base64 fix). Add your own Gemini API key in Settings."
+            gh release create $tag --repo $env:REPO --title "NOVA TRANSLATE AI 1.1.0" --notes "Windows installer and portable exe, built from main with the real-Gemini fixes (v1beta speech, low-latency live model, base64 fix). Add your own Gemini API key in Settings."
           }
           gh release upload $tag --repo $env:REPO release/*.exe --clobber
           (gh release view $tag --repo $env:REPO --json assets | ConvertFrom-Json).assets | ForEach-Object { "{0}  {1} bytes" -f $_.name, $_.size }
@@ -101,10 +101,10 @@ jobs:
           GH_TOKEN: ${{ secrets.NOVA_PRIVATE_TOKEN }}
           REPO: MohamedFathi00/nova-translate-ai
         run: |
-          tag=v1.0.8
+          tag=v1.1.0
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/NOVA-TRANSLATE-AI-1.0.8.apk"
-          gh release view $tag --repo $REPO >/dev/null 2>&1 || gh release create $tag --repo $REPO --title "NOVA TRANSLATE AI 1.0.8" --notes "Windows installer and portable exe, built from main with the real-Gemini fixes."
+          cp android/app/build/outputs/apk/release/app-release.apk "out/NOVA-TRANSLATE-AI-1.1.0.apk"
+          gh release view $tag --repo $REPO >/dev/null 2>&1 || gh release create $tag --repo $REPO --title "NOVA TRANSLATE AI 1.1.0" --notes "Windows installer and portable exe, built from main with the real-Gemini fixes."
           gh release upload $tag --repo $REPO out/*.apk --clobber
           gh release view $tag --repo $REPO --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
 
@@ -163,7 +163,7 @@ jobs:
           GH_TOKEN: ${{ secrets.NOVA_PRIVATE_TOKEN }}
           REPO: MohamedFathi00/nova-translate-ai
         run: |
-          tag=v1.0.8
+          tag=v1.1.0
           ls -la shots || true
           failed=0
           for f in $(ls shots/*.png shots/*.txt 2>/dev/null); do
